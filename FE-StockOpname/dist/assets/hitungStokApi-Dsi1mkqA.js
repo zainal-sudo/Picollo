@@ -1,0 +1,1 @@
+import{O as e}from"./index-W0yPMdGw.js";const s={getBrowse:async(t,a)=>{const{data:n}=await e.get("/persediaan/hitung-stok",{params:{startDate:t,endDate:a}});return n.data},getDetail:async t=>{const{data:a}=await e.get(`/persediaan/hitung-stok/detail/${encodeURIComponent(t)}`);return a.data}};export{s as h};

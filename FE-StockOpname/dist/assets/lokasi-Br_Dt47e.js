@@ -1,0 +1,1 @@
+const o="opname_lokasi_history";function s(){try{const r=JSON.parse(localStorage.getItem(o)||"[]");return Array.isArray(r)?r.map(t=>String(t)).filter(Boolean):[]}catch{return[]}}function n(r){const t=r.trim();if(!t)return;const a=[t,...s().filter(e=>e!==t)].slice(0,20);try{localStorage.setItem(o,JSON.stringify(a))}catch{}}export{n as p,s as r};

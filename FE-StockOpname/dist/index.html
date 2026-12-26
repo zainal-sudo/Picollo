@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      // Pasang tema sebelum CSS dimuat supaya user Entri tidak melihat
+      // kedipan warna BSM saat aplikasi pertama kali dibuka.
+      (function () {
+        try {
+          var sumber = localStorage.getItem("opname_sumber");
+          var user = JSON.parse(localStorage.getItem("opname_user") || "null");
+          var tema = (user && user.sumber) || sumber;
+          tema = tema === "entri" ? "entri" : "bsm";
+          document.documentElement.dataset.tema = tema;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute(
+              "content",
+              tema === "entri" ? "#2A55D0" : "#3B5998",
+            );
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta
+      name="description"
+      content="Piccolo: aplikasi gudang untuk hitung stok, Pre-DO, Pre-Mutasi Out, dan Pre-Penerimaan."
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Piccolo" />
+    <title>Piccolo</title>
+    <script type="module" crossorigin src="/assets/index-W0yPMdGw.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DFmWl9TF.css">
+  </head>
+  <body>
+    <div id="app"></div>
+  </body>
+</html>
