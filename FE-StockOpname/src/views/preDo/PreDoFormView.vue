@@ -33,10 +33,14 @@ const detail = ref<PreDoDetail | null>(null);
 const nomor = ref("");
 const tanggal = ref(todayISO());
 const gudang = ref("");
+const gudangKonsinyasi = ref("");
 const memo = ref("");
 const gudangOptions = ref<{ kode: string; nama: string }[]>([]);
+const gudangKonsinyasiOptions = ref<{ kode: string; nama: string }[]>([]);
 const loading = ref(true);
 const loadingGudang = ref(false);
+const loadingGudangKonsinyasi = ref(false);
+const gudangKonsinyasiDimuat = ref(false);
 const error = ref("");
 const lockLost = ref(false);
 
@@ -52,6 +56,19 @@ const gudangNama = computed(
   () => gudangOptions.value.find((g) => g.kode === gudang.value)?.nama || "",
 );
 
+const gudangKonsinyasiNama = computed(
+  () =>
+    gudangKonsinyasiOptions.value.find(
+      (g) => g.kode === gudangKonsinyasi.value,
+    )?.nama || "",
+);
+
+const hasKonsinyasi = computed(
+  () =>
+    so.value?.hasKonsinyasi === true ||
+    (so.value?.detail || []).some((d) => Number(d.isKonsinyasi) === 1),
+);
+
 const nomorTampil = computed(() => {
   if (modeEdit.value) return nomor.value || nomorLama.value;
   return nomor.value || "Dibuat otomatis saat disimpan";
@@ -63,9 +80,24 @@ const bisaLanjut = computed(
   () =>
     !!so.value &&
     !!gudang.value &&
+    (!hasKonsinyasi.value || !!gudangKonsinyasi.value) &&
     !terkunci.value &&
     !lockLost.value,
 );
+
+async function muatGudangKonsinyasi() {
+  if (gudangKonsinyasiDimuat.value) return;
+  loadingGudangKonsinyasi.value = true;
+  try {
+    gudangKonsinyasiOptions.value = await preDoApi.getGudang("", true);
+    gudangKonsinyasiDimuat.value = true;
+  } catch (e) {
+    if (isAuthExpiredError(e)) return;
+    error.value = "Gagal memuat data gudang konsinyasi.";
+  } finally {
+    loadingGudangKonsinyasi.value = false;
+  }
+}
 
 async function refreshNomor() {
   if (modeEdit.value || !so.value || !tanggal.value) return;
@@ -120,6 +152,7 @@ onMounted(async () => {
     loading.value = false;
   }
 
+  if (hasKonsinyasi.value) await muatGudangKonsinyasi();
   await refreshNomor();
 });
 
@@ -146,6 +179,7 @@ async function muatBaru(nomorSO: string) {
 
   tanggal.value = lanjutDraft ? store.tanggal : todayISO();
   gudang.value = lanjutDraft ? store.gudang : "";
+  gudangKonsinyasi.value = lanjutDraft ? store.gudangKonsinyasi : "";
   memo.value = lanjutDraft ? store.memo : data.memo || "";
   nomor.value = lanjutDraft ? store.nomor : "";
 }
@@ -167,6 +201,8 @@ async function muatEdit(nomorPDO: string) {
       memo: store.memo,
       gudang: store.gudang,
       gudangNama: store.gudangNama,
+      gudangKonsinyasi: store.gudangKonsinyasi,
+      gudangKonsinyasiNama: store.gudangKonsinyasiNama,
       isEcer: store.isEcer,
       isClosed: 0,
       nomorDO: "",
@@ -193,6 +229,7 @@ async function muatEdit(nomorPDO: string) {
   nomor.value = head.nomor;
   tanggal.value = head.tanggal || todayISO();
   gudang.value = head.gudang;
+  gudangKonsinyasi.value = head.gudangKonsinyasi || "";
   memo.value = head.memo || "";
 
   if (!lanjutDraft && !head.locked) {
@@ -206,6 +243,8 @@ async function muatEdit(nomorPDO: string) {
       memo: head.memo,
       gudang: head.gudang,
       gudangNama: head.gudangNama,
+      gudangKonsinyasi: head.gudangKonsinyasi || "",
+      gudangKonsinyasiNama: head.gudangKonsinyasiNama || "",
       isEcer: head.isEcer,
       items: head.detail.map((row) => ({
         sku: String(row.sku),
@@ -227,6 +266,10 @@ function lanjut() {
   }
   if (!gudang.value) {
     error.value = "Pilih gudang terlebih dahulu.";
+    return;
+  }
+  if (hasKonsinyasi.value && !gudangKonsinyasi.value) {
+    error.value = "Pilih gudang konsinyasi terlebih dahulu.";
     return;
   }
   if (terkunci.value) {
@@ -253,6 +296,10 @@ function lanjut() {
     memo: memo.value.trim(),
     gudang: gudang.value,
     gudangNama: gudangNama.value,
+    gudangKonsinyasi: hasKonsinyasi.value ? gudangKonsinyasi.value : "",
+    gudangKonsinyasiNama: hasKonsinyasi.value
+      ? gudangKonsinyasiNama.value
+      : "",
     isEcer: so.value.isEcer,
   };
 
@@ -346,6 +393,22 @@ function lanjut() {
             placeholder="Pilih gudang"
             :options="gudangOptions"
             :loading="loadingGudang"
+            :disabled="terkunci"
+          />
+        </div>
+
+        <div v-if="hasKonsinyasi" class="field">
+          <label for="gudangKonsinyasi">
+            Gudang konsinyasi
+            <span class="label-tag">Wajib</span>
+          </label>
+          <SelectField
+            id="gudangKonsinyasi"
+            v-model="gudangKonsinyasi"
+            icon="inventory_2"
+            placeholder="Pilih gudang konsinyasi"
+            :options="gudangKonsinyasiOptions"
+            :loading="loadingGudangKonsinyasi"
             :disabled="terkunci"
           />
         </div>

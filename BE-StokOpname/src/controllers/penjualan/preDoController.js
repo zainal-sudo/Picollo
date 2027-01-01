@@ -58,7 +58,9 @@ const getMaxNomor = async (req, res) => {
 
 const getGudang = async (req, res) => {
   try {
-    const data = await svc.getGudang(req.query.search || "");
+    const konsinyasi =
+      req.query.konsinyasi === "1" || req.query.konsinyasi === "true";
+    const data = await svc.getGudang(req.query.search || "", konsinyasi);
     res.json({ success: true, data });
   } catch (e) {
     kirimError(res, e);

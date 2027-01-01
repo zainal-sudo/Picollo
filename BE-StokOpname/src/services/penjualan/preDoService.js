@@ -62,6 +62,9 @@ async function assertReady() {
        (SELECT COUNT(*) FROM information_schema.TABLES
          WHERE TABLE_SCHEMA = DATABASE()
            AND TABLE_NAME = 'tdo_hdr_tampung') AS tbl_hdr,
+       (SELECT COUNT(*) FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tdo_hdr_tampung'
+           AND COLUMN_NAME = 'dot_gdg_konsinyasi') AS col_gdg_konsinyasi,
        (SELECT COUNT(*) FROM information_schema.TABLES
          WHERE TABLE_SCHEMA = DATABASE()
            AND TABLE_NAME = 'tdo_dtl_tampung') AS tbl_dtl,
@@ -74,6 +77,15 @@ async function assertReady() {
            AND INDEX_NAME = 'PRIMARY'
            AND COLUMN_NAME = 'dodt_idbatch') AS pk_dtl_batch`,
   );
+
+  // Auto alter table if column dot_gdg_konsinyasi is missing
+  if (row && Number(row.col_gdg_konsinyasi) === 0 && Number(row.tbl_hdr) > 0) {
+    try {
+      await db.query(`ALTER TABLE tdo_hdr_tampung ADD COLUMN dot_gdg_konsinyasi VARCHAR(10) DEFAULT NULL`);
+    } catch (e) {
+      // ignore if already exists or concurrent
+    }
+  }
 
   const ok =
     Number(row?.col_dtl) > 0 &&
@@ -174,13 +186,16 @@ const getMaxNomor = async (tanggal, isTax, cabang = "01", nomorSO = "") => {
 };
 
 // ── Lookup gudang ────────────────────────────────────────────────────
-const getGudang = async (search = "") => {
+const getGudang = async (search = "", konsinyasi = false) => {
   await assertReady();
   const q = `%${String(search).trim()}%`;
+  const filterKonsi = konsinyasi
+    ? "AND IFNULL(gdg_iskonsinyasi, 0) = 1"
+    : "";
   const [rows] = await db.query(
     `SELECT gdg_kode AS kode, gdg_nama AS nama
      FROM tgudang
-     WHERE gdg_nama LIKE ? OR gdg_kode LIKE ?
+     WHERE (gdg_nama LIKE ? OR gdg_kode LIKE ?) ${filterKonsi}
      ORDER BY gdg_nama LIMIT 100`,
     [q, q],
   );
@@ -498,7 +513,8 @@ const getSO = async (nomorSO, nomorPDO = "") => {
             IFNULL(d.sod_qty_disiapkan, 0) AS qtyDisiapkan,
             GREATEST(0, IFNULL(d.sod_qty, 0) - GREATEST(IFNULL(d.sod_qty_kirim, 0),
                                              IFNULL(d.sod_qty_disiapkan, 0))) AS sisa,
-            IFNULL(b.brg_isexpired, 0) AS isExpired
+            IFNULL(b.brg_isexpired, 0) AS isExpired,
+            IFNULL(b.brg_iskonsinyasi, 0) AS isKonsinyasi
      FROM tso_dtl d
      LEFT JOIN tbarang b ON b.brg_kode = d.sod_brg_kode
      WHERE d.sod_so_nomor = ?
@@ -522,6 +538,9 @@ const getSO = async (nomorSO, nomorPDO = "") => {
   // sod_qty_disiapkan. Sisa yang ditampilkan harus di luar dokumen tersebut
   // supaya operator bisa mempertahankan qty yang sudah ada.
   const petaSisa = await sisaPerSKU(nomorSO, nomorPDO);
+  const hasKonsinyasi = detailRows.some(
+    (r) => Number(r.isKonsinyasi) === 1,
+  );
 
   return {
     nomor: h.nomor,
@@ -535,6 +554,7 @@ const getSO = async (nomorSO, nomorPDO = "") => {
     isEcer: Number(h.isEcer) || 0,
     isClosed: Number(h.isClosed) || 0,
     isDisiapkan: Number(h.isDisiapkan) || 0,
+    hasKonsinyasi,
     detail: detailRows.map((r) => ({
       sku: String(r.sku),
       namaBarang: r.namaBarang || "",
@@ -544,6 +564,7 @@ const getSO = async (nomorSO, nomorPDO = "") => {
       qtyDisiapkan: Number(r.qtyDisiapkan) || 0,
       sisa: petaSisa.get(String(r.sku))?.sisa ?? (Number(r.sisa) || 0),
       isExpired: Number(r.isExpired) || 0,
+      isKonsinyasi: Number(r.isKonsinyasi) || 0,
     })),
     dokumen: docs.map((d) => ({
       nomor: d.nomor,
@@ -883,14 +904,17 @@ const getDetailForm = async (nomor) => {
             h.dot_shipaddress AS shipAddress,
             h.dot_memo AS memo,
             h.dot_gdg_kode AS gudang,
+            h.dot_gdg_konsinyasi AS gudangKonsinyasi,
             IFNULL(h.dot_isecer, 0) AS isEcer,
             IFNULL(h.dot_isclosed, 0) AS isClosed,
             h.dot_do_nomor AS nomorDO,
             c.cus_nama AS customer,
-            g.gdg_nama AS gudangNama
+            g.gdg_nama AS gudangNama,
+            gk.gdg_nama AS gudangKonsinyasiNama
      FROM tdo_hdr_tampung h
      LEFT JOIN tcustomer c ON c.cus_kode = h.dot_cus_kode
      LEFT JOIN tgudang g ON g.gdg_kode = h.dot_gdg_kode
+     LEFT JOIN tgudang gk ON gk.gdg_kode = h.dot_gdg_konsinyasi
      WHERE h.dot_nomor = ? LIMIT 1`,
     [nomor],
   );
@@ -905,7 +929,8 @@ const getDetailForm = async (nomor) => {
             t.dodt_gdg_kode AS gudang,
             t.dodt_idbatch AS idBatch,
             IFNULL(t.dodt_status, 0) AS status,
-            IFNULL(b.brg_isexpired, 0) AS isExpired
+            IFNULL(b.brg_isexpired, 0) AS isExpired,
+            IFNULL(b.brg_iskonsinyasi, 0) AS isKonsinyasi
      FROM tdo_dtl_tampung t
      LEFT JOIN tbarang b ON b.brg_kode = t.dodt_brg_kode
      WHERE t.dodt_tampung_nomor = ?
@@ -936,6 +961,7 @@ const getDetailForm = async (nomor) => {
       idBatch: r.idBatch || "",
       status: Number(r.status) || 0,
       isExpired: Number(r.isExpired) || 0,
+      isKonsinyasi: Number(r.isKonsinyasi) || 0,
       stok: stok,
       sisaSKU: info ? info.sisa : 0,
     });
@@ -952,6 +978,8 @@ const getDetailForm = async (nomor) => {
     memo: h.memo || "",
     gudang: h.gudang || "",
     gudangNama: h.gudangNama || "",
+    gudangKonsinyasi: h.gudangKonsinyasi || "",
+    gudangKonsinyasiNama: h.gudangKonsinyasiNama || "",
     isEcer: Number(h.isEcer) || 0,
     isClosed: Number(h.isClosed) || 0,
     nomorDO: h.nomorDO || "",
@@ -1057,6 +1085,7 @@ const saveData = async (payload, user) => {
     shipAddress = "",
     memo = "",
     gdgKode,
+    gdgKonsinyasi = "",
     isEcer,
     detail,
   } = payload || {};
@@ -1171,6 +1200,27 @@ const saveData = async (payload, user) => {
 
     if (!baris.size) throw new Error("Belum ada barang yang disiapkan.");
 
+    const gdgKonsiFinal =
+      String(gdgKonsinyasi || "").trim().slice(0, 10) || null;
+    const [konsiRows] = await conn.query(
+      `SELECT brg_kode FROM tbarang
+       WHERE brg_kode IN (?) AND IFNULL(brg_iskonsinyasi, 0) = 1
+       LIMIT 1`,
+      [[...totalPerSKU.keys()]],
+    );
+    if (konsiRows.length && !gdgKonsiFinal) {
+      throw new Error("Gudang konsinyasi wajib dipilih.");
+    }
+    if (gdgKonsiFinal) {
+      const [[gdgKonsi]] = await conn.query(
+        `SELECT gdg_kode FROM tgudang
+         WHERE gdg_kode = ? AND IFNULL(gdg_iskonsinyasi, 0) = 1
+         LIMIT 1`,
+        [gdgKonsiFinal],
+      );
+      if (!gdgKonsi) throw new Error("Gudang konsinyasi tidak valid.");
+    }
+
     for (const [sku, total] of totalPerSKU) {
       const info = sisa.get(sku);
       if (!info) {
@@ -1189,7 +1239,7 @@ const saveData = async (payload, user) => {
       await conn.query(
         `UPDATE tdo_hdr_tampung SET
            dot_tanggal = ?, dot_cus_kode = ?, dot_shipaddress = ?,
-           dot_memo = ?, dot_gdg_kode = ?, dot_isecer = ?,
+           dot_memo = ?, dot_gdg_kode = ?, dot_gdg_konsinyasi = ?, dot_isecer = ?,
            date_modified = NOW(), user_modified = ?
          WHERE dot_nomor = ?`,
         [
@@ -1198,6 +1248,7 @@ const saveData = async (payload, user) => {
           shipFinal,
           String(memo || "").slice(0, 100),
           gdgKode,
+          gdgKonsiFinal,
           ecerFinal,
           user?.kode || "",
           actualNomor,
@@ -1207,9 +1258,9 @@ const saveData = async (payload, user) => {
       await conn.query(
         `INSERT INTO tdo_hdr_tampung
            (dot_nomor, dot_tanggal, dot_so_nomor, dot_cus_kode, dot_shipaddress,
-            dot_memo, dot_gdg_kode, dot_isecer, dot_isclosed, dot_do_nomor,
+            dot_memo, dot_gdg_kode, dot_gdg_konsinyasi, dot_isecer, dot_isclosed, dot_do_nomor,
             date_create, user_create)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, NOW(), ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, NOW(), ?)`,
         [
           actualNomor,
           tanggal,
@@ -1218,6 +1269,7 @@ const saveData = async (payload, user) => {
           shipFinal,
           String(memo || "").slice(0, 100),
           gdgKode,
+          gdgKonsiFinal,
           ecerFinal,
           user?.kode || "",
         ],

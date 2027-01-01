@@ -205,6 +205,7 @@ async function doSave() {
       shipAddress: store.shipAddress,
       memo: store.memo,
       gdgKode: store.gudang,
+      gdgKonsinyasi: store.gudangKonsinyasi,
       isEcer: store.isEcer,
       detail: store.items.map((row) => ({
         sku: row.sku,

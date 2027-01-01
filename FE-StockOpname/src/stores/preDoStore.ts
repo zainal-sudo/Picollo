@@ -25,6 +25,8 @@ interface PreDoHeader {
   memo: string;
   gudang: string;
   gudangNama: string;
+  gudangKonsinyasi: string;
+  gudangKonsinyasiNama: string;
   isEcer: number;
 }
 
@@ -80,6 +82,8 @@ export const usePreDoStore = defineStore("preDo", () => {
   const memo = ref(saved.memo || "");
   const gudang = ref(saved.gudang || "");
   const gudangNama = ref(saved.gudangNama || "");
+  const gudangKonsinyasi = ref(saved.gudangKonsinyasi || "");
+  const gudangKonsinyasiNama = ref(saved.gudangKonsinyasiNama || "");
   const isEcer = ref(Number(saved.isEcer) || 0);
   const items = ref<PreDoItem[]>(saved.items || []);
 
@@ -105,6 +109,8 @@ export const usePreDoStore = defineStore("preDo", () => {
       memo: memo.value,
       gudang: gudang.value,
       gudangNama: gudangNama.value,
+      gudangKonsinyasi: gudangKonsinyasi.value,
+      gudangKonsinyasiNama: gudangKonsinyasiNama.value,
       isEcer: isEcer.value,
       items: items.value,
     };
@@ -128,6 +134,8 @@ export const usePreDoStore = defineStore("preDo", () => {
       memo,
       gudang,
       gudangNama,
+      gudangKonsinyasi,
+      gudangKonsinyasiNama,
       isEcer,
       items,
     ],
@@ -147,6 +155,8 @@ export const usePreDoStore = defineStore("preDo", () => {
     memo.value = header.memo || "";
     gudang.value = header.gudang || "";
     gudangNama.value = header.gudangNama || "";
+    gudangKonsinyasi.value = header.gudangKonsinyasi || "";
+    gudangKonsinyasiNama.value = header.gudangKonsinyasiNama || "";
     isEcer.value = Number(header.isEcer) || 0;
     items.value = [];
   }
@@ -167,6 +177,8 @@ export const usePreDoStore = defineStore("preDo", () => {
     memo.value = doc.memo || "";
     gudang.value = doc.gudang;
     gudangNama.value = doc.gudangNama || doc.gudang;
+    gudangKonsinyasi.value = doc.gudangKonsinyasi || "";
+    gudangKonsinyasiNama.value = doc.gudangKonsinyasiNama || "";
     isEcer.value = Number(doc.isEcer) || 0;
     items.value = doc.items.map((item) => ({
       ...item,
@@ -185,6 +197,12 @@ export const usePreDoStore = defineStore("preDo", () => {
     if (patch.memo !== undefined) memo.value = patch.memo;
     if (patch.gudang !== undefined) gudang.value = patch.gudang;
     if (patch.gudangNama !== undefined) gudangNama.value = patch.gudangNama;
+    if (patch.gudangKonsinyasi !== undefined) {
+      gudangKonsinyasi.value = patch.gudangKonsinyasi;
+    }
+    if (patch.gudangKonsinyasiNama !== undefined) {
+      gudangKonsinyasiNama.value = patch.gudangKonsinyasiNama;
+    }
     if (patch.isEcer !== undefined) isEcer.value = Number(patch.isEcer) || 0;
     if (patch.nomor !== undefined) nomor.value = patch.nomor;
   }
@@ -272,6 +290,8 @@ export const usePreDoStore = defineStore("preDo", () => {
     memo.value = "";
     gudang.value = "";
     gudangNama.value = "";
+    gudangKonsinyasi.value = "";
+    gudangKonsinyasiNama.value = "";
     isEcer.value = 0;
     items.value = [];
     sessionStorage.removeItem(DRAFT_KEY);
@@ -289,6 +309,8 @@ export const usePreDoStore = defineStore("preDo", () => {
     memo,
     gudang,
     gudangNama,
+    gudangKonsinyasi,
+    gudangKonsinyasiNama,
     isEcer,
     items,
     totalItem,

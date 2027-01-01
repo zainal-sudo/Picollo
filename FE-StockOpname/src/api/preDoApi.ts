@@ -48,6 +48,7 @@ export interface PreDoSOLine {
   /** Sisa yang boleh disiapkan dokumen ini (di luar dokumen yang sedang diubah). */
   sisa: number;
   isExpired: number;
+  isKonsinyasi: number;
 }
 
 export interface PreDoDocBrief {
@@ -70,6 +71,7 @@ export interface PreDoSO {
   isEcer: number;
   isClosed: number;
   isDisiapkan: number;
+  hasKonsinyasi: boolean;
   detail: PreDoSOLine[];
   dokumen: PreDoDocBrief[];
 }
@@ -120,6 +122,7 @@ export interface PreDoDetailLine {
   idBatch: string;
   status: number;
   isExpired: number;
+  isKonsinyasi: number;
   stok: number;
   sisaSKU: number;
 }
@@ -134,6 +137,8 @@ export interface PreDoDetail {
   memo: string;
   gudang: string;
   gudangNama: string;
+  gudangKonsinyasi: string;
+  gudangKonsinyasiNama: string;
   isEcer: number;
   isClosed: number;
   nomorDO: string;
@@ -159,6 +164,7 @@ export interface PreDoSavePayload {
   shipAddress: string;
   memo: string;
   gdgKode: string;
+  gdgKonsinyasi?: string;
   isEcer: number;
   detail: PreDoSaveDetail[];
 }
@@ -180,9 +186,14 @@ export const preDoApi = {
     return String(data.data?.nomor || "");
   },
 
-  getGudang: async (search = ""): Promise<{ kode: string; nama: string }[]> => {
+  getGudang: async (
+    search = "",
+    konsinyasi = false,
+  ): Promise<{ kode: string; nama: string }[]> => {
+    const params: Record<string, string> = { search };
+    if (konsinyasi) params.konsinyasi = "1";
     const { data } = await api.get("/penjualan/pre-do/gudang", {
-      params: { search },
+      params,
     });
     return data.data as { kode: string; nama: string }[];
   },
